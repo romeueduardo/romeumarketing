@@ -1,0 +1,83 @@
+Quero usar o efeito abaixo ("Gráfico 3D subindo") no vídeo que estou editando.
+
+Onde entra: [diga a cena ou o segundo do vídeo]
+O que deve aparecer: [texto, preço, logo ou foto]
+
+Regras:
+- Mantenha o movimento e o tempo do efeito. Troque os textos, as cores e as fontes pelos do meu vídeo.
+- Se o meu vídeo já tem código, encaixe o efeito nele e não mude o resto. Se o vídeo ficar mais longo, mantenha a velocidade do que já existia.
+- Se o meu vídeo é um MP4, ponha o efeito por cima e me devolva o MP4 com o mesmo som. Se você não consegue gerar vídeo aqui, me avise e me entregue o efeito num arquivo HTML único.
+- Se o efeito ficar pequeno na tela, aumente as letras para continuar legível e não cubra textos nem rostos.
+- Os textos, nomes, números e logos do código são só exemplo. Use só as informações que eu dei.
+- Se o efeito vai por cima da imagem do vídeo, deixe FUNDO = null. Se é uma cena sozinha, mantenha um fundo de cor que combine e deixe o texto legível.
+- Confira se nenhum texto sai da tela.
+- Mantenha tudo num canvas só, com window.DUR e window.frameData: é com eles que eu baixo o vídeo em MP4.
+
+Código do efeito:
+
+```html
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gráfico 3D subindo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap">
+<style>html,body{margin:0;height:100%;overflow:hidden}body{display:grid;place-items:center}canvas{display:block;max-width:100vw;max-height:100vh;aspect-ratio:9/16}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ===== MUDE AQUI: textos, cores e tempos. FUNDO = null deixa transparente, para usar por cima do vídeo. =====
+const DUR = 4.2, FUNDO = '#ff5d8f', VALORES = [3, 5, 4, 7, 10], CORES = ['#ffd23d', '#3df2c0', '#4cc9f0', '#ffffff', '#3a0ca3'], SETA = '#ffffff'; // dados de exemplo
+
+// ===== AJUDAS: luz, câmera, movimento e peças em 3D =====
+await Promise.all(['750', '800', '850'].map(p => document.fonts.load(p + ' 60px Geist').catch(() => {})));
+const W = 1080, H = 1920, FPS = 30, PI = Math.PI, TAU = PI * 2;
+const canvas = document.getElementById('c');
+const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+R.setSize(W, H, false); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.setClearColor(0, 0);
+const S = new THREE.Scene(), CAM = new THREE.PerspectiveCamera(30, W / H, .1, 60), MUNDO = new THREE.Group(); S.add(MUNDO);
+if (FUNDO) S.background = new THREE.Color(FUNDO);
+S.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture; S.environmentIntensity = .42;
+{ const l = new THREE.DirectionalLight('#fff', 1.35); l.position.set(-1.6, 3.2, 7); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.radius = 5; l.shadow.normalBias = .02; Object.assign(l.shadow.camera, { left: -3, right: 3, top: 4, bottom: -4 }); S.add(l);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: .2 })); p.position.z = -.75; p.receiveShadow = true; S.add(p) }
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .75, ...o });
+const add = (p, g, m, x = 0, y = 0, z = 0, o = {}) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = o.sc ?? true; q.receiveShadow = o.sr ?? true; if (o.r) q.rotation.set(...o.r); p.add(q); return q };
+const cx = (w, h, d, r = .02, s = 3) => new RoundedBoxGeometry(w, h, d, s, r);
+const br = (c, e = .2, o = {}) => mat(c, { roughness: .5, emissive: c, emissiveIntensity: e, ...o });
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const entra3 = x => x ** 3;
+const meio = x => x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
+const mola = (d, z = .5, w = 15) => { if (d <= 0) return 0; const q = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * d) * (Math.cos(q * d) + z * w / q * Math.sin(q * d)) };
+// põe a peça na cena e guarda o lugar dela
+const poe = (g, x = 0, y = 0, z = 0, r = [0, 0, 0], e = 1) => { MUNDO.add(g); g.userData.l = { x, y, z, r, e }; return g };
+// volta para o lugar; toda animação parte daqui
+const base = g => { const l = g.userData.l; g.position.set(l.x, l.y, l.z); g.rotation.set(...l.r); g.scale.setScalar(l.e); g.visible = true };
+// aparece crescendo com mola no tempo a
+const salta = (g, t, a) => { base(g); const k = mola(t - a); g.visible = k > .001; g.scale.multiplyScalar(Math.max(k, .001)) };
+// tudo encolhe no fim, para o vídeo repetir limpo
+const fim = t => MUNDO.scale.setScalar(Math.max(.001, 1 - entra3(prog(t, DUR - .35, DUR - .03))));
+
+// ===== EFEITO =====
+const mx = Math.max(...VALORES), n = VALORES.length, w = 2.3 / n, g = poe(new THREE.Group(), 0, -1, 0, [.14, -.32, 0]), bs = VALORES.map((v, i) => { const h = 1.75 * v / mx, q = new THREE.Group(); add(q, cx(w * .78, h, w * .78, .03), br(CORES[i % CORES.length], .2), 0, h / 2, 0); q.position.x = (i - (n - 1) / 2) * w; g.add(q); return q }); add(g, cx(2.55, .1, .8, .03), br('#ffffff', .2), 0, -.06, 0);
+const pts = VALORES.map((v, i) => new THREE.Vector3((i - (n - 1) / 2) * w, 1.75 * v / mx + .28, .1)), bl = []; for (let i = 0; i < 60; i++) { const q = i / 59 * (n - 1), k = Math.min(n - 2, Math.floor(q)), b = add(g, cx(.085, .085, .085, .01), br(SETA, .4)); b.position.lerpVectors(pts[k], pts[k + 1], q - k); bl.push(b) } const pt = add(g, new THREE.ConeGeometry(.17, .32, 4), br(SETA, .4)), dir = pts[n - 1].clone().sub(pts[n - 2]); pt.position.copy(pts[n - 1]).add(dir.clone().normalize().multiplyScalar(.14)); pt.rotation.z = -Math.atan2(dir.x, dir.y);
+function efeito(t) { salta(g, t, .03); g.rotation.y += .18 * Math.sin(t * 1.1); bs.forEach((b, i) => b.scale.y = Math.max(.001, mola(t - .25 - i * .16, .5, 12))); const q = meio(prog(t, 1.4, 2.4)); bl.forEach((b, i) => b.visible = i / 59 <= q && q > 0); pt.visible = q >= 1; pt.scale.setScalar(Math.max(.01, mola(t - 2.4, .4, 16))) }
+
+// ===== TOCAR =====
+window.DUR = DUR;
+function quadro(t) { CAM.position.set(.35 * Math.sin(t * .7), .12, 9.2); CAM.lookAt(0, 0, 0); efeito(t); fim(t); R.render(S, CAM) }
+window.frameData = f => quadro(f / FPS % DUR); // para gravar quadro a quadro
+const inicio = performance.now();
+(function toca() { quadro((performance.now() - inicio) / 1000 % DUR); requestAnimationFrame(toca) })();
+window.ready = true;
+</script>
+</body>
+</html>
+```

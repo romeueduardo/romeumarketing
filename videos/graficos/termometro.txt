@@ -1,0 +1,63 @@
+Quero usar o efeito abaixo ("Termômetro subindo") no vídeo que estou editando.
+
+Onde entra: [diga a cena ou o segundo do vídeo]
+O que deve aparecer: [texto, preço, logo ou foto]
+
+Regras:
+- Mantenha o movimento e o tempo do efeito. Troque os textos, as cores e as fontes pelos do meu vídeo.
+- Se o meu vídeo já tem código, encaixe o efeito nele e não mude o resto. Se o vídeo ficar mais longo, mantenha a velocidade do que já existia.
+- Se o meu vídeo é um MP4, ponha o efeito por cima e me devolva o MP4 com o mesmo som. Se você não consegue gerar vídeo aqui, me avise e me entregue o efeito num arquivo HTML único.
+- Se o efeito ficar pequeno na tela, aumente as letras para continuar legível e não cubra textos nem rostos.
+- Os textos, nomes, números e logos do código são só exemplo. Use só as informações que eu dei.
+- Se o efeito vai por cima da imagem do vídeo, deixe FUNDO = null. Se é uma cena sozinha, mantenha um fundo de cor que combine e deixe o texto legível.
+- Confira se nenhum texto sai da tela.
+- Mantenha tudo num canvas só, com window.DUR e window.frameData: é com eles que eu baixo o vídeo em MP4.
+
+Código do efeito:
+
+```html
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Termômetro subindo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>html,body{margin:0;height:100%;overflow:hidden}body{display:grid;place-items:center}canvas{display:block;max-width:100vw;max-height:100vh;aspect-ratio:9/16}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// ===== MUDE AQUI: textos, cores e tempos. FUNDO = null deixa transparente, para usar por cima do vídeo. =====
+const DUR = 4.2, FUNDO = '#c7f0ff', NIVEL = .9, COR = '#ff3131', MARCAS = ['0', '25', '50', '75', '100'], TEXTO = 'Quase na meta!';
+
+// ===== AJUDAS: curvas de movimento e desenho =====
+const W = 1080, H = 1920, FPS = 30;
+const TAU = Math.PI * 2, PI = Math.PI;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOutBack = (t, c1 = 1.7) => { const c3 = c1 + 1; return t <= 0 ? 0 : t >= 1 ? 1 : 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2) };
+function spring(d, z = .55, w = 15) { if (d <= 0) return 0; const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * d) * (Math.cos(wd * d) + z * w / wd * Math.sin(wd * d)) }
+function rr(c, x, y, w, h, r, fillc, stroke, lw = 2) { c.beginPath(); c.roundRect(x, y, w, h, r); if (fillc) { c.fillStyle = fillc; c.fill() } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke() } }
+function txt(c, s, x, y, font, col, align = 'left', ls = 0) { c.font = font; c.fillStyle = col; c.textAlign = align; c.letterSpacing = ls + 'px'; c.fillText(s, x, y); c.letterSpacing = '0px'; c.textAlign = 'left' }
+function sombra(c, blur, oy, a = .12, col = '0,0,0') { c.shadowColor = `rgba(${col},${a})`; c.shadowBlur = blur; c.shadowOffsetY = oy; c.shadowOffsetX = 0 }
+function semSombra(c) { c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0 }
+
+// ===== EFEITO =====
+function efeito(c, t) {
+  const k = eOutBack(prog(t, .05, .5)), q = NIVEL * spring(t - .5, .75, 3.4), y0 = 1340, h = 820, x = 430; c.save(); c.translate(0, (1 - k) * 300); sombra(c, 50, 20, .18); rr(c, x - 85, y0 - h - 110, 170, h + 160, 85, '#ffffff'); c.beginPath(); c.arc(x, y0 + 80, 160, 0, TAU); c.fill(); semSombra(c); rr(c, x - 85, y0 - h - 110, 170, h + 160, 85, '#ffffff'); rr(c, x - 42, y0 - h * q, 84, h * q + 70, 42, COR); c.fillStyle = COR; c.beginPath(); c.arc(x, y0 + 80, 115 + 6 * Math.sin(t * 7), 0, TAU); c.fill(); c.fillStyle = '#ffffff99'; c.beginPath(); c.arc(x - 40, y0 + 40, 24, 0, TAU); c.fill();
+  MARCAS.forEach((m, i) => { const y = y0 - h * i / (MARCAS.length - 1); rr(c, x + 120, y - 5, 70, 10, 5, '#1b4965'); txt(c, m, x + 225, y + 27, '700 78px "Space Grotesk"', q >= i / (MARCAS.length - 1) ? COR : '#1b4965', 'left', -2) }); c.restore(); const z = spring(t - 1.9, .5, 14); c.translate(W / 2, 1720); c.scale(z, z); txt(c, TEXTO, 0, 0, '700 110px "Space Grotesk"', '#12344d', 'center', -4);
+}
+
+// ===== TOCAR =====
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d'); canvas.width = W; canvas.height = H; window.DUR = DUR;
+function quadro(t) { ctx.reset(); if (FUNDO) { ctx.fillStyle = FUNDO; ctx.fillRect(0, 0, W, H) } ctx.save(); efeito(ctx, t); ctx.restore() }
+window.frameData = f => quadro(f / FPS % DUR); // para gravar quadro a quadro
+await Promise.all(['700 40px "Space Grotesk"'].map(f => document.fonts.load(f).catch(() => {})));
+const inicio = performance.now();
+(function toca() { quadro((performance.now() - inicio) / 1000 % DUR); requestAnimationFrame(toca) })();
+window.ready = true;
+</script>
+</body>
+</html>
+```

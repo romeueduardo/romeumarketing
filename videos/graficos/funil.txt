@@ -1,0 +1,61 @@
+Quero usar o efeito abaixo ("Funil enchendo por etapas") no vídeo que estou editando.
+
+Onde entra: [diga a cena ou o segundo do vídeo]
+O que deve aparecer: [texto, preço, logo ou foto]
+
+Regras:
+- Mantenha o movimento e o tempo do efeito. Troque os textos, as cores e as fontes pelos do meu vídeo.
+- Se o meu vídeo já tem código, encaixe o efeito nele e não mude o resto. Se o vídeo ficar mais longo, mantenha a velocidade do que já existia.
+- Se o meu vídeo é um MP4, ponha o efeito por cima e me devolva o MP4 com o mesmo som. Se você não consegue gerar vídeo aqui, me avise e me entregue o efeito num arquivo HTML único.
+- Se o efeito ficar pequeno na tela, aumente as letras para continuar legível e não cubra textos nem rostos.
+- Os textos, nomes, números e logos do código são só exemplo. Use só as informações que eu dei.
+- Se o efeito vai por cima da imagem do vídeo, deixe FUNDO = null. Se é uma cena sozinha, mantenha um fundo de cor que combine e deixe o texto legível.
+- Confira se nenhum texto sai da tela.
+- Mantenha tudo num canvas só, com window.DUR e window.frameData: é com eles que eu baixo o vídeo em MP4.
+
+Código do efeito:
+
+```html
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Funil enchendo por etapas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap">
+<style>html,body{margin:0;height:100%;overflow:hidden}body{display:grid;place-items:center}canvas{display:block;max-width:100vw;max-height:100vh;aspect-ratio:9/16}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// ===== MUDE AQUI: textos, cores e tempos. FUNDO = null deixa transparente, para usar por cima do vídeo. =====
+const DUR = 4.6, FUNDO = '#1b0b3b', ETAPAS = [['Viram', '900', '#4cc9f0'], ['Chamaram', '120', '#b5179e'], ['Compraram', '38', '#ffd60a']]; // dados de exemplo
+
+// ===== AJUDAS: curvas de movimento e desenho =====
+const W = 1080, H = 1920, FPS = 30;
+const TAU = Math.PI * 2, PI = Math.PI;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOutBack = (t, c1 = 1.7) => { const c3 = c1 + 1; return t <= 0 ? 0 : t >= 1 ? 1 : 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2) };
+function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+function txt(c, s, x, y, font, col, align = 'left', ls = 0) { c.font = font; c.fillStyle = col; c.textAlign = align; c.letterSpacing = ls + 'px'; c.fillText(s, x, y); c.letterSpacing = '0px'; c.textAlign = 'left' }
+
+// ===== EFEITO =====
+function efeito(c, t) {
+  const n = ETAPAS.length, h = 300; ETAPAS.forEach(([a, b, cor], i) => { const k = eOutBack(prog(t, .1 + i * .65, .6 + i * .65)), y = 500 + i * (h + 24), w0 = lerp(920, 380, i / n), w1 = lerp(920, 380, (i + 1) / n); if (k <= 0) return; c.save(); c.translate(W / 2, y + h / 2); c.scale(k, k); c.translate(0, -h / 2); c.fillStyle = cor; c.beginPath(); c.moveTo(-w0 / 2, 0); c.lineTo(w0 / 2, 0); c.lineTo(w1 / 2, h); c.lineTo(-w1 / 2, h); c.fill(); const ct = i === 1 ? '#ffffff' : '#1b0b3b'; txt(c, b, 0, 160, '800 150px "Bricolage Grotesque"', ct, 'center', -5); txt(c, a, 0, 238, '800 64px "Bricolage Grotesque"', ct, 'center', -2); c.restore() });
+  const r = rng(9); for (let i = 0; i < 40; i++) { const a = r() * 3, x = r() - .5, q = (t + a) % 1.6 / 1.6, y = 180 + q * 330; c.globalAlpha = clamp(t * 2) * (1 - q * .6); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(W / 2 + x * lerp(1000, 800, q), y, 11, 0, TAU); c.fill() }
+}
+
+// ===== TOCAR =====
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d'); canvas.width = W; canvas.height = H; window.DUR = DUR;
+function quadro(t) { ctx.reset(); if (FUNDO) { ctx.fillStyle = FUNDO; ctx.fillRect(0, 0, W, H) } ctx.save(); efeito(ctx, t); ctx.restore() }
+window.frameData = f => quadro(f / FPS % DUR); // para gravar quadro a quadro
+await Promise.all(['800 40px "Bricolage Grotesque"'].map(f => document.fonts.load(f).catch(() => {})));
+const inicio = performance.now();
+(function toca() { quadro((performance.now() - inicio) / 1000 % DUR); requestAnimationFrame(toca) })();
+window.ready = true;
+</script>
+</body>
+</html>
+```

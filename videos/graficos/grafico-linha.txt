@@ -1,0 +1,65 @@
+Quero usar o efeito abaixo ("Linha subindo com valor") no vídeo que estou editando.
+
+Onde entra: [diga a cena ou o segundo do vídeo]
+O que deve aparecer: [texto, preço, logo ou foto]
+
+Regras:
+- Mantenha o movimento e o tempo do efeito. Troque os textos, as cores e as fontes pelos do meu vídeo.
+- Se o meu vídeo já tem código, encaixe o efeito nele e não mude o resto. Se o vídeo ficar mais longo, mantenha a velocidade do que já existia.
+- Se o meu vídeo é um MP4, ponha o efeito por cima e me devolva o MP4 com o mesmo som. Se você não consegue gerar vídeo aqui, me avise e me entregue o efeito num arquivo HTML único.
+- Se o efeito ficar pequeno na tela, aumente as letras para continuar legível e não cubra textos nem rostos.
+- Os textos, nomes, números e logos do código são só exemplo. Use só as informações que eu dei.
+- Se o efeito vai por cima da imagem do vídeo, deixe FUNDO = null. Se é uma cena sozinha, mantenha um fundo de cor que combine e deixe o texto legível.
+- Confira se nenhum texto sai da tela.
+- Mantenha tudo num canvas só, com window.DUR e window.frameData: é com eles que eu baixo o vídeo em MP4.
+
+Código do efeito:
+
+```html
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linha subindo com valor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>html,body{margin:0;height:100%;overflow:hidden}body{display:grid;place-items:center}canvas{display:block;max-width:100vw;max-height:100vh;aspect-ratio:9/16}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// ===== MUDE AQUI: textos, cores e tempos. FUNDO = null deixa transparente, para usar por cima do vídeo. =====
+const DUR = 4.4, FUNDO = '#101935', COR = '#39ff9c', VALORES = [12, 18, 15, 27, 24, 41, 58], TITULO = 'Vendas por mês'; // dados de exemplo
+
+// ===== AJUDAS: curvas de movimento e desenho =====
+const W = 1080, H = 1920, FPS = 30;
+const TAU = Math.PI * 2, PI = Math.PI;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eOutExpo = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+const eInOutCubic = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function alpha(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})` }
+function rr(c, x, y, w, h, r, fillc, stroke, lw = 2) { c.beginPath(); c.roundRect(x, y, w, h, r); if (fillc) { c.fillStyle = fillc; c.fill() } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke() } }
+function txt(c, s, x, y, font, col, align = 'left', ls = 0) { c.font = font; c.fillStyle = col; c.textAlign = align; c.letterSpacing = ls + 'px'; c.fillText(s, x, y); c.letterSpacing = '0px'; c.textAlign = 'left' }
+
+// ===== EFEITO =====
+function efeito(c, t) {
+  const mx = Math.max(...VALORES), P = VALORES.map((v, i) => [110 + i * 860 / (VALORES.length - 1), 1350 - v / mx * 640]), q = eInOutCubic(prog(t, .4, 2.9)) * (P.length - 1), i = Math.min(P.length - 2, Math.floor(q)), e = q - i, x = lerp(P[i][0], P[i + 1][0], e), y = lerp(P[i][1], P[i + 1][1], e), v = lerp(VALORES[i], VALORES[i + 1], e);
+  txt(c, TITULO, 100, 470, '700 80px "Space Grotesk"', '#ffffff', 'left', -2); for (let k = 0; k < 5; k++) { c.fillStyle = '#26325c'; c.fillRect(100, 1350 - k * 160, 880 * eOutExpo(prog(t, .05 + k * .06, .7 + k * .06)), 4) }
+  const L = () => { c.beginPath(); P.slice(0, i + 1).forEach(([a, b], k) => c[k ? 'lineTo' : 'moveTo'](a, b)); c.lineTo(x, y) }; const g = c.createLinearGradient(0, 680, 0, 1350); g.addColorStop(0, alpha(COR, .5)); g.addColorStop(1, alpha(COR, 0)); L(); c.lineTo(x, 1350); c.lineTo(110, 1350); c.fillStyle = g; c.fill(); c.lineWidth = 16; c.lineJoin = c.lineCap = 'round'; c.strokeStyle = COR; c.shadowColor = COR; c.shadowBlur = 30; L(); c.stroke(); c.shadowBlur = 0;
+  c.fillStyle = alpha(COR, .3); c.beginPath(); c.arc(x, y, 46 + 10 * Math.sin(t * 8), 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 22, 0, TAU); c.fill(); const bx = clamp(x, 200, 880); rr(c, bx - 100, y - 190, 200, 116, 30, '#ffffff'); txt(c, '' + Math.round(v), bx, y - 106, '700 84px "Space Grotesk"', '#101935', 'center', -3);
+}
+
+// ===== TOCAR =====
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d'); canvas.width = W; canvas.height = H; window.DUR = DUR;
+function quadro(t) { ctx.reset(); if (FUNDO) { ctx.fillStyle = FUNDO; ctx.fillRect(0, 0, W, H) } ctx.save(); efeito(ctx, t); ctx.restore() }
+window.frameData = f => quadro(f / FPS % DUR); // para gravar quadro a quadro
+await Promise.all(['700 40px "Space Grotesk"'].map(f => document.fonts.load(f).catch(() => {})));
+const inicio = performance.now();
+(function toca() { quadro((performance.now() - inicio) / 1000 % DUR); requestAnimationFrame(toca) })();
+window.ready = true;
+</script>
+</body>
+</html>
+```
